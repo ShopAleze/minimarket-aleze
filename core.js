@@ -156,7 +156,6 @@ function _comboInactivo(p) {
   const hoy = today();
   return !promos.some(pr => _promoVigente(pr, hoy));
 }
-}
 // ── Fidelización: puntos ganados por ítem, respetando el multiplicador de su categoría ──
 // (categorías sin multiplicadorPuntos configurado usan 1x — no rompe nada existente).
 function calcularPuntosGanados(items) {
