@@ -26,7 +26,7 @@ function renderPosGrid(search = '') {
   // Guard: no renderizar sin sesión activa
   if (!currentUser) return;
   const s = search || document.getElementById('pos-search')?.value.toLowerCase() || '';
-  let prods = DB.productos.filter(p => (stockEnSede(p) > 0) && (!p.esCombo || !_comboInactivo(p));
+  let prods = DB.productos.filter(p => (stockEnSede(p) > 0) && (!p.esCombo || !_comboInactivo(p)));
  if (s) prods = prods.filter(p => _norm(p.nombre).includes(_norm(s)) || _norm(p.codigo||'').includes(_norm(s)));
   if (posFilterCat) prods = prods.filter(p => p.cat == posFilterCat);
   const promoActivas = DB.promociones.filter(p => _promoVigente(p) && _promoAplicaSede(p, currentUserSedeId || 'principal'));
