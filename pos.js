@@ -26,10 +26,10 @@ function renderPosGrid(search = '') {
   // Guard: no renderizar sin sesión activa
   if (!currentUser) return;
   const s = search || document.getElementById('pos-search')?.value.toLowerCase() || '';
-  let prods = DB.productos.filter(p => (stockEnSede(p) > 0) && (!p.esCombo || p.promoActiva !== false));
+  let prods = DB.productos.filter(p => (stockEnSede(p) > 0) && (!p.esCombo || !_comboInactivo(p));
  if (s) prods = prods.filter(p => _norm(p.nombre).includes(_norm(s)) || _norm(p.codigo||'').includes(_norm(s)));
   if (posFilterCat) prods = prods.filter(p => p.cat == posFilterCat);
-  const promoActivas = DB.promociones.filter(p => p.activa && p.hasta >= today() && _promoAplicaSede(p, currentUserSedeId || 'principal'));
+  const promoActivas = DB.promociones.filter(p => _promoVigente(p) && _promoAplicaSede(p, currentUserSedeId || 'principal'));
   document.getElementById('pos-grid').innerHTML = prods.map(p => {
     const promoDelProducto = p.esCombo
       ? promoActivas.find(pr => pr.packProdId === p.id)
@@ -66,7 +66,7 @@ function _posEnterScan() {
   
   const matches = DB.productos.filter(p =>
     (stockEnSede(p) > 0) &&
-    (!p.esCombo || p.promoActiva !== false) &&
+    (!p.esCombo || !_comboInactivo(p) &&
     (_norm(p.codigo||'') === _norm(s) || _norm(p.nombre).includes(_norm(s)) || _norm(p.codigo||'').includes(_norm(s)))
   );
   
@@ -91,7 +91,7 @@ function _mobPosEnterScan() {
   
   const matches = DB.productos.filter(p =>
     (stockEnSede(p) > 0) &&
-    (!p.esCombo || p.promoActiva !== false) &&
+    (!p.esCombo || !_comboInactivo(p) &&
     (_norm(p.codigo||'') === _norm(s) || _norm(p.nombre).includes(_norm(s)) || _norm(p.codigo||'').includes(_norm(s)))
   );
   
@@ -112,7 +112,7 @@ function _mobPosEnterScan() {
 function addToCart(prodId) {
   const prod = DB.productos.find(p => p.id === prodId);
   if (!prod) return;
-  const promoActivas = DB.promociones.filter(p => p.activa && p.hasta >= today() && _promoAplicaSede(p, currentUserSedeId || 'principal'));
+  const promoActivas = DB.promociones.filter(p => _promoVigente(p) && _promoAplicaSede(p, currentUserSedeId || 'principal'));
   const promo = promoActivas.find(pr => !pr.packProdId && pr.prod1 == prodId && !pr.prod2);
   const esPromoCantidad = promo && (promo.tipo === '2x1' || promo.tipo === '3x2');
   const precio = (promo && !esPromoCantidad) ? promo.precioPromo : prod.precio;
@@ -224,7 +224,7 @@ function getCatIcono(catId, size) {
 function aplicarPreciosProporcionales(cartRef, comboInfo, cantidadInfo, recargoInfo) {
   const result = cartRef.map(i => ({ ...i }));
   if (comboInfo && comboInfo.total > 0) {
-    const promoActivas = DB.promociones.filter(p => p.activa && p.hasta >= today() && p.prod2 && _promoAplicaSede(p, currentUserSedeId || 'principal'));
+    const promoActivas = DB.promociones.filter(p => _promoVigente(p) && p.prod2 && _promoAplicaSede(p, currentUserSedeId || 'principal'));
     promoActivas.forEach(promo => {
       const idx1 = result.findIndex(i => i.prodId == promo.prod1);
       const idx2 = result.findIndex(i => i.prodId == promo.prod2);
@@ -250,7 +250,7 @@ function aplicarPreciosProporcionales(cartRef, comboInfo, cantidadInfo, recargoI
     // promedio ponderado (blend) entre unidades pagadas y gratis, para que precio*cant de
     // exactamente el total correcto — mismo criterio ya usado arriba para el combo de 2 productos.
     const promoCantidad = DB.promociones.filter(p =>
-      p.activa && p.hasta >= today() && (p.tipo === '2x1' || p.tipo === '3x2') &&
+      _promoVigente(p) && (p.tipo === '2x1' || p.tipo === '3x2') &&
       p.cantidadRequerida > 1 && _promoAplicaSede(p, currentUserSedeId || 'principal'));
     promoCantidad.forEach(promo => {
       const idx = result.findIndex(i => i.prodId == promo.prod1);
@@ -275,7 +275,7 @@ function aplicarPreciosProporcionales(cartRef, comboInfo, cantidadInfo, recargoI
     // precio final por item es un promedio ponderado entre las unidades a precio promo y las
     // que exceden el limite (a precio normal), mismo criterio de blend que los bloques de arriba.
     const promoDescLimitada = DB.promociones.filter(p =>
-      p.activa && p.hasta >= today() && p.tipo === 'descuento' && p.maxPorVenta > 0 &&
+      _promoVigente(p) && p.tipo === 'descuento' && p.maxPorVenta > 0 &&
       _promoAplicaSede(p, currentUserSedeId || 'principal'));
     promoDescLimitada.forEach(promo => {
       const idx = result.findIndex(i => i.prodId == promo.prod1);
@@ -566,7 +566,7 @@ function _firmaCarrito(items, metodo, clienteId) {
 async function _verificarLimiteGlobalPromos(cartRef) {
   if (!dbModular) return true; // sin conexion no se puede verificar — se deja pasar, mismo criterio que el resto del sistema en ese caso excepcional
   const promosConLimite = DB.promociones.filter(p => {
-    if (!(p.activa && p.hasta >= today() && p.limite > 0)) return false;
+    if (!(_promoVigente(p) && p.limite > 0)) return false;
     if (p.packProdId) return cartRef.some(i => i.prodId === p.packProdId);
     return cartRef.some(i => i.prodId == p.prod1);
   });
@@ -704,7 +704,7 @@ async function procesarVenta() {
   // antes en vez de un poco despues, mas seguro para el negocio que lo contrario). Viaja en
   // el mismo lote atomico que el resto de la venta — nunca queda descontado sin registrarse.
   const _promosConLimiteEnVenta = DB.promociones.filter(p => {
-    if (!(p.activa && p.hasta >= today() && p.limite > 0)) return false;
+    if (!(_promoVigente(p) && p.limite > 0)) return false;
     if (p.packProdId) return cart.some(i => i.prodId === p.packProdId);
     return cart.some(i => i.prodId == p.prod1);
   });
@@ -877,7 +877,7 @@ async function cobrarFiado() {
     _deltasStock.push({ prod, delta });
   });
   const _promosConLimiteEnFiado = DB.promociones.filter(p => {
-    if (!(p.activa && p.hasta >= today() && p.limite > 0)) return false;
+    if (!(_promoVigente(p) && p.limite > 0)) return false;
     if (p.packProdId) return cart.some(i => i.prodId === p.packProdId);
     return cart.some(i => i.prodId == p.prod1);
   });
@@ -1149,10 +1149,10 @@ function mobSelectCat(catId, el) {
 }
 
 function renderMobPosGrid(prods) {
-   prods = prods || DB.productos.filter(p => (stockEnSede(p) > 0) && (!p.esCombo || p.promoActiva !== false));
+   prods = prods || DB.productos.filter(p => (stockEnSede(p) > 0) && (!p.esCombo || !_comboInactivo(p));
   const grid = document.getElementById('mob-pos-grid');
   if (!grid) return;
-  const promoActivas = DB.promociones.filter(p => p.activa && p.hasta >= today() && _promoAplicaSede(p, currentUserSedeId || 'principal'));
+  const promoActivas = DB.promociones.filter(p => _promoVigente(p) && _promoAplicaSede(p, currentUserSedeId || 'principal'));
   grid.innerHTML = prods.map(p => {
     const promoDelProducto = p.esCombo
       ? promoActivas.find(pr => pr.packProdId === p.id)
@@ -1185,7 +1185,7 @@ function renderMobPosGrid(prods) {
 function mobAddToCart(prodId) {
   const prod = DB.productos.find(p => p.id === prodId);
   if (!prod || stockEnSede(prod) === 0) return;
-  const promoActivas = DB.promociones.filter(p => p.activa && p.hasta >= today() && _promoAplicaSede(p, currentUserSedeId || 'principal'));
+  const promoActivas = DB.promociones.filter(p => _promoVigente(p) && _promoAplicaSede(p, currentUserSedeId || 'principal'));
   const promo = promoActivas.find(pr => !pr.packProdId && pr.prod1 == prodId && !pr.prod2);
   const esPromoCantidadM2 = promo && (promo.tipo === '2x1' || promo.tipo === '3x2');
   const precio = (promo && !esPromoCantidadM2) ? promo.precioPromo : prod.precio;
