@@ -66,7 +66,7 @@ function _posEnterScan() {
   
   const matches = DB.productos.filter(p =>
     (stockEnSede(p) > 0) &&
-    (!p.esCombo || !_comboInactivo(p) &&
+    (!p.esCombo || !_comboInactivo(p)) &&
     (_norm(p.codigo||'') === _norm(s) || _norm(p.nombre).includes(_norm(s)) || _norm(p.codigo||'').includes(_norm(s)))
   );
   
@@ -91,7 +91,7 @@ function _mobPosEnterScan() {
   
   const matches = DB.productos.filter(p =>
     (stockEnSede(p) > 0) &&
-    (!p.esCombo || !_comboInactivo(p) &&
+    (!p.esCombo || !_comboInactivo(p)) &&
     (_norm(p.codigo||'') === _norm(s) || _norm(p.nombre).includes(_norm(s)) || _norm(p.codigo||'').includes(_norm(s)))
   );
   
@@ -1149,7 +1149,7 @@ function mobSelectCat(catId, el) {
 }
 
 function renderMobPosGrid(prods) {
-   prods = prods || DB.productos.filter(p => (stockEnSede(p) > 0) && (!p.esCombo || !_comboInactivo(p));
+   prods = prods || DB.productos.filter(p => (stockEnSede(p) > 0) && (!p.esCombo || !_comboInactivo(p)));
   const grid = document.getElementById('mob-pos-grid');
   if (!grid) return;
   const promoActivas = DB.promociones.filter(p => _promoVigente(p) && _promoAplicaSede(p, currentUserSedeId || 'principal'));
