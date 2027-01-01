@@ -580,6 +580,13 @@ window.addEventListener('error', function(e) {
           </div>
         </div>
         <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem;align-items:flex-end">
+                  <div class="grid-3" style="margin-bottom:.75rem">
+          <div class="stat-card red">
+            <div class="stat-label">Total pendiente de pago a proveedores</div>
+            <div class="stat-value" id="prov-total-deuda">S/ 0.00</div>
+            <div class="stat-sub" id="prov-total-deuda-sub">0 boleta(s) pendiente(s)</div>
+          </div>
+        </div>
           <div style="flex:1;min-width:160px">
             <label style="font-size:.75rem;font-weight:600">Buscar proveedor</label>
             <input type="text" class="form-control" id="prov-buscar" placeholder="Nombre proveedor..." oninput="renderProveedores()" />
